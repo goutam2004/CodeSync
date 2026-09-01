@@ -143,7 +143,7 @@ export default function Home() {
         <div className="mt-14 flex items-center justify-center gap-5 text-sm text-gray-400">
           <a href="https://github.com/goutam2004" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:text-gray-200"><Github className="h-4 w-4" />GitHub</a>
           <span className="opacity-40">•</span>
-          <a href="hhttps://www.linkedin.com/in/goutam-dawar-b9a926299/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:text-gray-200"><Linkedin className="h-4 w-4" />LinkedIn</a>
+          <a href="https://www.linkedin.com/in/goutam-dawar-b9a926299/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:text-gray-200"><Linkedin className="h-4 w-4" />LinkedIn</a>
           <span className="opacity-40">•</span>
           <span className="text-gray-500">Built by Goutam</span>
         </div>
