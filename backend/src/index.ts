@@ -10,6 +10,7 @@ import { connectDB } from './config/database'
 import { Room } from './models/Room'
 import { Question } from './models/Question'
 import { Execution } from './models/Execution'
+import { issueInterviewerToken, revokeInterviewerToken, requireInterviewer } from './auth/interviewer'
 
 type Participant = { socketId: string; displayName: string; role: 'Interviewer' | 'Candidate' }
 
@@ -321,18 +322,6 @@ app.post('/api/rooms/:roomId/validate', async (req, res) => {
   }
 })
 
-// Debug endpoint to list all rooms (remove in production)
-app.get('/api/rooms/debug', async (_req, res) => {
-  try {
-    const rooms = await Room.find({}, { roomId: 1, participants: 1, _id: 0 })
-    console.log('All rooms:', rooms)
-    res.json({ rooms })
-  } catch (error) {
-    console.error('Error listing rooms:', error)
-    res.status(500).json({ error: 'Failed to list rooms' })
-  }
-})
-
 app.get('/api/rooms/:roomId/validate', async (req, res) => {
   try {
     const { roomId } = req.params
@@ -343,10 +332,16 @@ app.get('/api/rooms/:roomId/validate', async (req, res) => {
   }
 })
 
+app.post('/api/rooms/:roomId/review', requireInterviewer, (_req, res) => {
+  const room = res.locals.room
+  res.json({ stub: true, language: room.language, codeLength: room.document.length })
+})
+
 io.on('connection', (socket) => {
   socket.on('join-room', async (payload: { roomId: string; displayName: string }, ack?: Function) => {
     try {
       const { roomId, displayName } = payload || ({} as any)
+      revokeInterviewerToken(socket.id)
       // Idempotent room creation (refresh/rejoin safe) + race-safe.
       // Using an atomic upsert avoids E11000 duplicate key errors on roomId.
       let room = null as any
@@ -477,6 +472,8 @@ io.on('connection', (socket) => {
         document: room?.document || '',
         input: room?.input || '',
         selectedQuestionId: room?.selectedQuestionId || null,
+        // Sent only in this ack, so only this socket ever sees it
+        interviewerToken: role === 'Interviewer' ? issueInterviewerToken(roomId, socket.id) : undefined,
       }
       ack?.(snapshot)
       io.to(roomId).emit('participants-updated', { participants: room?.participants || [] })
@@ -518,6 +515,7 @@ io.on('connection', (socket) => {
 
   socket.on('leave-room', async ({ roomId, endRoom: endNow }: { roomId: string; endRoom?: boolean }) => {
     try {
+      revokeInterviewerToken(socket.id)
       socket.leave(roomId)
       const room = await Room.findOne({ roomId })
       if (!room) return
@@ -549,6 +547,7 @@ io.on('connection', (socket) => {
   })
 
   socket.on('disconnect', () => {
+    revokeInterviewerToken(socket.id)
     leaveFromAll()
   })
 
